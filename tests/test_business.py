@@ -114,9 +114,10 @@ class Business(unittest.TestCase):
         self.assertEqual(self.invariant(c), (1, 0, 1))
         url = "/nearby?lon=121.4737&lat=31.2304"
         claimed = next(row for row in pages(url, self.users[0]) if row["id"] == c["id"])
-        sold_out = next(row for row in pages(url, self.users[1]) if row["id"] == c["id"])
         self.assertEqual(claimed["claimStatus"], "CLAIMED")
-        self.assertEqual(sold_out["claimStatus"], "SOLD_OUT")
+        # A sold-out campaign this caller does not hold is no longer claimable, so it drops out
+        # of the nearby list instead of showing a dead 已领完 button; the holder still sees it.
+        self.assertEqual([row["id"] for row in pages(url, self.users[1]) if row["id"] == c["id"]], [])
 
     def test_claim_waiting_past_deadline(self):
         c = self.create()
