@@ -1,0 +1,8 @@
+.git
+.superpowers
+.runtime
+.env
+**/target
+**/node_modules
+**/dist
+**/__pycache__

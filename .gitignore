@@ -1,0 +1,9 @@
+.env
+.superpowers/
+target/
+node_modules/
+dist/
+__pycache__/
+*.log
+.playwright/
+.runtime/
