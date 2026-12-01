@@ -168,3 +168,53 @@
   .nc { padding-inline: 10px; }.nc-hero-copy { padding-left: 12px; }.nc-map { width: 34%; }.nc-map-shop { left: 10%; }
   .nc-section-head { gap: 5px; }.nc .nc-filters button { padding: 4px 6px; }.nc-face b { font-size: 32px; }
 }
+
+/* ---------------------------------------------------------------------------
+   Loading skeletons. They reuse the real card grid so the first paint already
+   reserves the final height, which keeps CLS at zero when the data lands.
+   --------------------------------------------------------------------------- */
+.nc-skeleton { border-color: #e3e9f2; }
+.nc-sk-value { background: #f3f6fc; border-right-color: #e3e9f2; }
+.nc-sk-line { display: block; height: 12px; margin-bottom: 10px; border-radius: 6px; background: #eaeef6; }
+.nc-sk-lg { height: 18px; }
+.nc-sk-btn { width: 90px; height: 30px; margin: auto 0 0 auto; }
+.nc-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Switching the filter refetches; keep the current cards visible and dimmed instead of
+   blanking the grid, so the page does not flash between result sets. */
+.nc-grid.nc-refreshing { opacity: .5; pointer-events: none; transition: opacity .15s ease; }
+@media (prefers-reduced-motion: no-preference) {
+  .nc-skeleton .nc-sk-line, .nc-skeleton .nc-sk-value { animation: nc-pulse 1.4s ease-in-out infinite; }
+}
+@keyframes nc-pulse { 0%, 100% { opacity: 1 } 50% { opacity: .55 } }
+
+/* ---------------------------------------------------------------------------
+   Mobile correctness: iOS zooms any focused field below 16px and never zooms
+   back out, so fields are pinned at 16px here; 44px is the tap-target floor.
+   --------------------------------------------------------------------------- */
+.nc input:not([type="checkbox"]):not([type="radio"]), .nc select, .nc textarea { font-size: 16px; }
+.nc-toast { bottom: max(24px, calc(16px + env(safe-area-inset-bottom))); }
+.nc-dialog-inner { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
+@media (max-width: 780px) {
+  .nc .nc-filters button { min-height: 44px; padding: 8px 12px; }
+  .nc .nc-detail-link { min-height: 44px; padding: 10px 0; }
+  .nc .nc-icon-btn { width: 44px; height: 44px; }
+  .nc .nc-claim, .nc .nc-main-btn, .nc .nc-geo-btn { min-height: 44px; }
+  .nc .nc-places button { padding: 12px 4px; }
+}
+
+/* Chinese display type: negative tracking is a Latin device and cramps Han
+   strokes, so headings keep only a whisper of it. */
+.nc .nc-hero h1, .nc .nc-section-head h2, .nc .nc-dialog h2 { letter-spacing: -.015em; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .nc-dialog { opacity: 0; transform: translateY(10px) scale(.985);
+    transition: opacity .18s ease, transform .18s ease, overlay .18s allow-discrete, display .18s allow-discrete; }
+  .nc-dialog[open] { opacity: 1; transform: none; }
+  .nc-dialog::backdrop { background: rgba(25,37,62,0);
+    transition: background .18s ease, overlay .18s allow-discrete, display .18s allow-discrete; }
+  .nc-dialog[open]::backdrop { background: rgba(25,37,62,.45); }
+  @starting-style {
+    .nc-dialog[open] { opacity: 0; transform: translateY(10px) scale(.985); }
+    .nc-dialog[open]::backdrop { background: rgba(25,37,62,0); }
+  }
+}

@@ -42,7 +42,14 @@ const manualLon = ref('')
 const manualLat = ref('')
 const locating = ref(false)
 let geoRequest = 0
-const nearbyVisible = computed(() => nearby.value.filter(c => filter.value === 'ALL' || c.kind === filter.value))
+const claimedBy = c => !!c.voucherId || c.claimStatus === 'CLAIMED'
+// Claimable coupons stay in distance order; the ones this user already holds sink to the end
+// so the list can answer "what can I claim here" without hiding what they own.
+const nearbyVisible = computed(() => {
+  const rows = nearby.value.filter(c => filter.value === 'ALL' || c.kind === filter.value)
+  return [...rows.filter(c => !claimedBy(c)), ...rows.filter(c => claimedBy(c))]
+})
+const nearbyClaimable = computed(() => nearbyVisible.value.filter(c => !claimedBy(c)).length)
 const walletVisible = computed(() => wallet.value.filter(v => walletFilter.value === 'ALL' || v.useStatus === walletFilter.value))
 const filters = [{ value: 'ALL', name: '全部' }, { value: 'AMOUNT', name: '满减券' }, { value: 'PERCENT', name: '折扣券' }]
 const walletFilters = [{ value: 'ALL', name: '全部' }, ...Object.entries(useLabels).map(([value,name]) => ({ value, name }))]
@@ -245,13 +252,21 @@ onUnmounted(() => { clearTimeout(toastTimer); geoRequest++; nearbyRequest++; wal
       <button type="button" :class="{ active: tab === 'wallet' }" :aria-current="tab === 'wallet' ? 'page' : undefined" @click="changeTab('wallet')"><Icon name="wallet"/>我的卡包</button>
     </nav>
     <section v-if="tab === 'nearby'" class="nc-section" aria-label="附近优惠券">
-      <div class="nc-section-head"><div><h2>附近优惠<span v-if="!nearbyBusy && !nearbyProblem && !catalogProblem">{{ nearbyVisible.length }}</span></h2><p>按最近适用门店距离排序</p></div>
+      <div class="nc-section-head"><div><h2>附近优惠<span v-if="!nearbyBusy && !nearbyProblem && !catalogProblem">{{ nearbyClaimable }}</span></h2><p>按最近适用门店距离排序{{ nearbyVisible.length > nearbyClaimable ? '，已领取的排在后面' : '' }}</p></div>
         <div class="nc-filters" aria-label="优惠类型"><button v-for="f in filters" :key="f.value" type="button" :aria-pressed="filter === f.value" @click="filter = f.value">{{ f.name }}</button></div>
       </div>
       <div v-if="catalogProblem || nearbyProblem" class="nc-empty"><Icon name="locate" :size="32"/><h3>附近优惠加载失败</h3><p>{{ catalogProblem || nearbyProblem }}</p><button class="nc-alt-btn" @click="catalogProblem ? loadCatalog() : refreshNearby()">重新加载</button></div>
-      <div v-else-if="nearbyBusy" class="nc-empty" role="status">正在查找附近优惠…</div>
+      <div v-else-if="nearbyBusy && !nearbyVisible.length" class="nc-grid" role="status" aria-busy="true">
+        <article v-for="i in 6" :key="i" class="nc-card nc-skeleton">
+          <div class="nc-value nc-sk-value" aria-hidden="true"></div>
+          <div class="nc-card-body" aria-hidden="true">
+            <span class="nc-sk-line" style="width:42%"></span><span class="nc-sk-line nc-sk-lg" style="width:78%"></span><span class="nc-sk-line" style="width:55%"></span><span class="nc-sk-line nc-sk-btn"></span>
+          </div>
+        </article>
+        <span class="nc-sr">正在查找附近优惠…</span>
+      </div>
       <div v-else-if="!nearbyVisible.length" class="nc-empty"><Icon name="locate" :size="32"/><h3>附近暂无{{ filter === 'ALL' ? '优惠券' : filters.find(f => f.value === filter)?.name }}</h3><p>可以切换位置，看看其他门店的优惠。</p><button class="nc-alt-btn" @click="openLocation">切换位置</button></div>
-      <div v-else class="nc-grid">
+      <div v-else class="nc-grid" :class="{ 'nc-refreshing': nearbyBusy }" :aria-busy="nearbyBusy">
         <article v-for="c in nearbyVisible" :key="c.id" class="nc-card">
           <CouponValue :campaign="c"/>
           <div class="nc-card-body">
@@ -271,7 +286,15 @@ onUnmounted(() => { clearTimeout(toastTimer); geoRequest++; nearbyRequest++; wal
       </div>
       <div v-if="!signedIn" class="nc-empty"><Icon name="wallet" :size="34"/><h3>登录查看我的卡包</h3><p>已领取的优惠券可在这里查看和使用。</p><button class="nc-main-btn" @click="$emit('login')">登录</button></div>
       <div v-else-if="walletProblem" class="nc-empty"><h3>卡包加载失败</h3><p>{{ walletProblem }}</p><button class="nc-alt-btn" @click="refreshWallet">重新加载</button></div>
-      <div v-else-if="walletBusy" class="nc-empty" role="status">正在加载卡包…</div>
+      <div v-else-if="walletBusy" class="nc-grid" role="status" aria-busy="true">
+        <article v-for="i in 4" :key="i" class="nc-card nc-skeleton">
+          <div class="nc-value nc-sk-value" aria-hidden="true"></div>
+          <div class="nc-card-body" aria-hidden="true">
+            <span class="nc-sk-line" style="width:42%"></span><span class="nc-sk-line nc-sk-lg" style="width:78%"></span><span class="nc-sk-line" style="width:55%"></span><span class="nc-sk-line nc-sk-btn"></span>
+          </div>
+        </article>
+        <span class="nc-sr">正在加载卡包…</span>
+      </div>
       <div v-else-if="!walletVisible.length" class="nc-empty"><Icon name="wallet" :size="34"/><h3>{{ wallet.length ? '暂无此状态的优惠券' : '卡包还是空的' }}</h3><button class="nc-alt-btn" @click="changeTab('nearby')">看看附近好券</button></div>
       <div v-else class="nc-grid">
         <article v-for="v in walletVisible" :key="v.voucherId" class="nc-card" :class="{ 'nc-past': ['USED','EXPIRED'].includes(v.useStatus) }">

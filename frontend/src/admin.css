@@ -113,3 +113,11 @@
   .adm-half { max-width:none; }
   .adm-dialog { max-height:92dvh; }
 }
+
+/* Coordinate capture: one tap instead of typing longitude/latitude by hand. */
+.adm-geo-row { display:flex; align-items:center; gap:10px 14px; flex-wrap:wrap; }
+.adm-geo-note { margin:0; font-size:13px; line-height:1.5; color:var(--adm-muted); }
+.adm-geo-note .adm-link { margin-left:8px; min-height:0; padding:0; font-size:13px; font-weight:600!important; vertical-align:baseline; }
+/* iOS zooms any focused field below 16px and never zooms back out. */
+.adm input, .adm select, .adm textarea,
+.adm-dialog input, .adm-dialog select, .adm-dialog textarea { font-size:16px; }

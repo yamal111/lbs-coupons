@@ -46,15 +46,22 @@ class CouponController {
                     (COALESCE(v.snapshot->>'storeScope',c.store_scope)='ALL' OR
                      CASE WHEN v.id IS NULL THEN t.id=ANY(c.store_ids)
                           ELSE v.snapshot->'storeIds' @> jsonb_build_array(t.id) END)
-                    -- Give the index prefilter 1 mm of numerical headroom. The
-                    -- returned spheroidal distance decides the inclusive boundary.
+                    -- 5 km is an inclusive boundary. Both sides of the check carry the
+                    -- same 1 mm headroom: ST_DWithin lets the GiST index narrow the
+                    -- candidates, and the spheroidal ST_Distance makes the final call.
+                    -- Without it a store projected at exactly 5,000 m decides the demo
+                    -- on a sub-millimetre rounding difference between the two functions.
                     AND ST_DWithin(t.location,origin.pt,5000.001)
-                    AND ST_Distance(t.location,origin.pt) <= 5000
+                    AND ST_Distance(t.location,origin.pt) <= 5000.001
                 ORDER BY distance_meters,t.id LIMIT 1
             ) s
             LEFT JOIN redemption r ON r.voucher_id=v.id
             WHERE c.online AND c.claim_start <= statement_timestamp() AND c.claim_end > statement_timestamp()
                 AND (?='ALL' OR COALESCE(v.snapshot->>'kind',c.kind)=?)
+                -- The list answers "what can I claim nearby". A sold-out campaign this user already
+                -- holds stays visible so they can see its state; one they do not hold is no longer
+                -- claimable and is left out.
+                AND (c.remain_stock > 0 OR v.id IS NOT NULL)
             ORDER BY s.distance_meters,c.id LIMIT ? OFFSET ?
             """,(r,n) -> {
                 Campaign campaign = Campaign.read(r);
